@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Foosball Door Activation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<!-- Chart.js for Admin Analytics -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- QRCode.js for Real Receipt Generation -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root { --bg-1: #0d0221; --bg-2: #22103f; --glow: rgba(255, 174, 20, 0.26); --paper: #fff6e8; --paper-edge: #f0dfc0; --ink: #1c1033; --ink-soft: #7a6f94; --gold: #ffb703; --gold-dark: #c97a06; --coral: #ff2e6c; --teal: #00707f; --success: #12a454; --error: #e8304a; --radius: 22px;
+    /* Public-only palette additions (new tokens, no frozen values touched) */
+    --gold-foil: #fff2c4; --paper-hi: #fffaf0; --paper-warm: #f5e0b8; --violet-accent: rgba(150, 89, 255, 0.20); --teal-soft: #4fd0c4; --ink-label: #56497a; --shadow-deep: rgba(8, 1, 22, 0.55); }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 32px 16px 110px; font-family: 'Space Grotesk', Arial, sans-serif; background: radial-gradient(55% 45% at 50% 14%, var(--glow), transparent 70%), radial-gradient(65% 55% at 85% 85%, var(--violet-accent), transparent 65%), linear-gradient(160deg, var(--bg-1), var(--bg-2) 60%, #0a0118 100%); background-attachment: fixed; color: var(--ink); }
+  
+  /* ==========================================
+     LEGENDARY PUBLIC UI (TICKET)
+     ========================================== */
+  .stage { position: relative; width: 100%; max-width: 420px; transition: opacity 0.3s ease; margin-top: auto; margin-bottom: auto; }
+  .stage::before { content: ''; position: absolute; top: -120px; left: 50%; width: 320px; height: 320px; margin-left: -160px; background: radial-gradient(circle, rgba(255, 183, 3, 0.22), rgba(150, 89, 255, 0.07) 55%, transparent 75%); filter: blur(6px); animation: ambientDrift 11s ease-in-out infinite; pointer-events: none; z-index: -1; }
+  @keyframes ambientDrift { 0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.85; } 50% { transform: translate(16px, -12px) scale(1.1); opacity: 1; } }
+  .ticket { position: relative; background: radial-gradient(130% 85% at 10% -8%, var(--paper-hi), transparent 42%), repeating-radial-gradient(circle at 24% 32%, rgba(120, 92, 42, 0.05) 0, rgba(120, 92, 42, 0.05) 1px, transparent 1px, transparent 3px), linear-gradient(165deg, var(--paper-hi) 0%, var(--paper) 45%, var(--paper-warm) 100%); border-radius: var(--radius); box-shadow: 0 36px 70px var(--shadow-deep), 0 10px 20px rgba(13, 2, 33, 0.28), 0 2px 0 rgba(255,255,255,0.55) inset, 0 -1px 0 rgba(120, 92, 42, 0.14) inset; overflow: hidden; animation: rise 0.5s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+
+  /* Staggered entrance for header + stubs */
+  @keyframes ticketRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .ticket-header, .ticket-body > * { animation: ticketRise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .ticket-header { animation-delay: .04s; }
+  .ticket-body > *:nth-child(1) { animation-delay: .08s; }
+  .ticket-body > *:nth-child(2) { animation-delay: .14s; }
+  .ticket-body > *:nth-child(3) { animation-delay: .20s; }
+  .ticket-body > *:nth-child(4) { animation-delay: .26s; }
+  .ticket-body > *:nth-child(5) { animation-delay: .32s; }
+  .ticket-body > *:nth-child(6) { animation-delay: .38s; }
+  .ticket-body > *:nth-child(7) { animation-delay: .44s; }
+  
+  /* Ticket Visuals */
+  .ticket::before { content: ''; position: absolute; top: 0; right: 0; width: 0; height: 0; border-style: solid; border-width: 0 22px 22px 0; border-color: transparent var(--paper-warm) transparent transparent; pointer-events: none; }
+  .notch { position: absolute; top: 132px; width: 26px; height: 26px; border-radius: 50%; background: var(--bg-2); box-shadow: 0 0 0 6px var(--paper) inset, 0 3px 6px rgba(0,0,0,0.25); z-index: 2; }
+  .notch-left { left: -13px; } .notch-right { right: -13px; }
+  .ticket-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 24px 26px 20px; }
+  .brand { display: flex; align-items: center; gap: 12px; cursor: pointer; user-select: none; border-radius: 8px; outline: none; transition: transform 0.15s ease; }
+  .brand:focus-visible { box-shadow: 0 0 0 3px var(--gold); }
+  .brand:active { transform: scale(0.94); }
+  .goose-icon { width: 34px; height: 34px; color: var(--coral); flex-shrink: 0; transform-origin: 62% 68%; animation: gooseIdle 6.5s ease-in-out infinite; }
+  @keyframes gooseIdle { 0%, 87%, 100% { transform: translateY(0) rotate(0deg) scaleY(1); } 89% { transform: translateY(-1px) rotate(-3deg) scaleY(0.92); } 91% { transform: translateY(0) rotate(3deg) scaleY(1.04); } 93% { transform: translateY(-0.5px) rotate(0deg) scaleY(1); } }
+  .brand-name { display: block; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: 0.5px; line-height: 1.1; }
+  .brand-tag { display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1.2px; color: var(--teal); text-transform: uppercase; margin-top: 3px; }
+  .live-clock { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700; color: var(--gold-dark); background: linear-gradient(160deg, rgba(255, 183, 3, 0.20), rgba(255, 183, 3, 0.08)); padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(255, 183, 3, 0.35); text-align: right; flex-shrink: 0; }
+  .perforation { position: relative; height: 0; border-top: 2px dashed var(--paper-edge); margin: 0 22px; }
+  .ticket-body { padding: 24px 26px 26px; }
+
+  /* Interactive Stubs */
+  .stub { padding: 22px 0; transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); position: relative; scroll-margin-top: 20px; } 
+  .stub:first-of-type { padding-top: 4px; }
+  
+  /* Stub States */
+  .stub.inactive { opacity: 0.4; pointer-events: none; filter: grayscale(80%); transform: scale(0.98); }
+  .stub.active .stub-num { background: linear-gradient(135deg, var(--gold-foil) 0%, var(--gold) 45%, var(--gold-dark) 100%); color: #2a1400; box-shadow: 0 0 14px rgba(255, 183, 3, 0.55), inset 0 1px 0 rgba(255,255,255,0.65); transform: scale(1.1); transition: all 0.3s; }
+  .stub.completed .stub-content { display: none; }
+  
+  .stub-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .stub-num { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: #fff; background: var(--teal); width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.3s; }
+  .stub-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 13.5px; letter-spacing: 0.5px; text-transform: uppercase; color: var(--ink); margin: 0; }
+  
+  /* Compact Summaries for Completed Stubs */
+  .stub-summary { display: none; align-items: center; justify-content: space-between; background: rgba(0, 112, 127, 0.08); border: 1px solid rgba(0, 112, 127, 0.2); padding: 12px 16px; border-radius: 12px; margin-top: 4px; }
+  .stub.completed .stub-summary { display: flex; animation: rise 0.3s ease; }
+  .summary-text { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 700; color: var(--teal); }
+  .btn-edit { background: transparent; border: none; font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600; color: var(--ink-label); text-decoration: underline; cursor: pointer; padding: 8px; border-radius: 4px; outline: none; }
+  .btn-edit:focus-visible { box-shadow: 0 0 0 2px var(--teal); }
+
+  /* Form Fields */
+  .row-label { display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--ink-label); margin-bottom: 8px; }
+  .field { margin-bottom: 16px; } .field:last-child { margin-bottom: 0; }
+  .field label { display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--ink-label); margin-bottom: 6px; }
+  .input-wrap { position: relative; }
+  .input-wrap svg.field-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--teal); pointer-events: none; transition: color 0.3s; }
+  
+  /* Validation Shaking */
+  @keyframes shake { 0%, 100% {transform: translateX(0);} 20% {transform: translateX(-6px);} 40% {transform: translateX(6px);} 60% {transform: translateX(-4px);} 80% {transform: translateX(4px);} }
+  .field-error input { border-color: var(--error) !important; box-shadow: 0 0 0 4px rgba(232, 48, 74, 0.14) !important; animation: shake 0.4s ease; }
+  .field-error svg.field-icon { color: var(--error); }
+
+  input[type="text"], input[type="tel"] { width: 100%; min-height: 48px; padding: 13px 14px 13px 42px; border-radius: 12px; border: 1.5px solid var(--paper-edge); background: #fffdf8; font-family: 'Space Grotesk', sans-serif; font-size: 15px; color: var(--ink); transition: all 0.2s ease; outline: none; }
+  input:focus:not(:disabled) { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(255, 183, 3, 0.18); }
+
+  /* Live Booking-ID verification: spinner, hint text, and preview card */
+  .verify-spinner { display: none; position: absolute; right: 14px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; border: 2px solid rgba(122, 111, 148, 0.25); border-top-color: var(--teal); animation: spin 0.7s linear infinite; }
+  .verify-spinner.show { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .unlock-hint { min-height: 0; margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600; color: var(--ink-soft); opacity: 0; max-height: 0; overflow: hidden; transition: all 0.25s ease; }
+  .unlock-hint.show { opacity: 1; max-height: 20px; margin-top: 8px; }
+  .unlock-hint.warn { color: var(--error); }
+
+  .booking-preview { display: flex; align-items: center; gap: 12px; margin-top: 0; padding: 0 16px; border-radius: 14px; border: 1.5px solid transparent; opacity: 0; max-height: 0; overflow: hidden; transform: translateY(-6px); transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .booking-preview.show { opacity: 1; max-height: 100px; padding: 14px 16px; margin-top: 12px; transform: translateY(0); }
+  .booking-preview.state-active { background: rgba(18, 164, 84, 0.08); border-color: rgba(18, 164, 84, 0.28); }
+  .booking-preview.state-upcoming { background: rgba(255, 183, 3, 0.1); border-color: rgba(255, 183, 3, 0.32); }
+  .bp-avatar { flex-shrink: 0; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 14px; color: #fff; background: linear-gradient(135deg, var(--teal), #004d57); box-shadow: 0 3px 8px rgba(0, 112, 127, 0.3); }
+  .booking-preview.state-upcoming .bp-avatar { background: linear-gradient(135deg, var(--gold), var(--gold-dark)); color: #2a1400; box-shadow: 0 3px 8px rgba(255, 183, 3, 0.35); }
+  .bp-info { flex: 1; min-width: 0; }
+  .bp-name { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bp-meta { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: var(--ink-label); margin-top: 2px; }
+  .bp-status { flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; letter-spacing: 0.3px; padding: 5px 10px; border-radius: 20px; text-align: center; white-space: nowrap; }
+  .booking-preview.state-active .bp-status { background: rgba(18, 164, 84, 0.16); color: var(--success); }
+  .booking-preview.state-upcoming .bp-status { background: rgba(255, 183, 3, 0.2); color: var(--gold-dark); }
+  
+  /* Table Cards with Live Dots */
+  .table-grid { display: flex; gap: 10px; }
+  .table-card { flex: 1; position: relative; cursor: pointer; outline: none; }
+  .table-card input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .table-card-body { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 10px 14px; border-radius: 14px; border: 1.5px solid var(--paper-edge); background: #fffdf8; transition: all 0.2s ease; min-height: 90px; }
+  .table-card input:checked ~ .table-card-body { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(255, 183, 3, 0.18), 0 6px 14px rgba(255, 183, 3, 0.16); background: linear-gradient(160deg, #fffdf5 0%, #fff3d6 100%); transform: translateY(-2px); animation: cardSnap 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  @keyframes cardSnap { 0% { transform: translateY(-2px) scale(1); box-shadow: 0 0 0 4px rgba(255, 183, 3, 0.18); } 30% { transform: translateY(-5px) scale(1.045); box-shadow: 0 0 0 4px rgba(255, 183, 3, 0.3), 0 0 26px 6px rgba(255, 183, 3, 0.45); } 60% { transform: translateY(-1px) scale(0.985); } 100% { transform: translateY(-2px) scale(1); box-shadow: 0 0 0 4px rgba(255, 183, 3, 0.18); } }
+  .table-card input:focus-visible ~ .table-card-body { box-shadow: 0 0 0 4px rgba(0, 112, 127, 0.4); }
+  .table-card-icon { width: 28px; height: 28px; color: var(--teal); }
+  .table-card-name { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 14.5px; color: var(--ink); }
+  
+  .status-pill { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-radius: 20px; letter-spacing: 0.3px; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  .status-pill.loading { background: rgba(122, 111, 148, 0.12); color: var(--ink-soft); }
+  .status-pill.available { background: rgba(18, 164, 84, 0.14); color: var(--success); }
+  .status-pill.busy { background: rgba(232, 48, 74, 0.14); color: var(--error); }
+  .status-pill.pill-flip { animation: pillFlip 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  @keyframes pillFlip { 0% { transform: scale(0.82) translateY(2px); opacity: 0.35; } 55% { transform: scale(1.1) translateY(-1px); opacity: 1; } 100% { transform: scale(1) translateY(0); } }
+  
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+  .live-dot.online { background: var(--success); box-shadow: 0 0 6px var(--success); animation: pulseDot 2s infinite; }
+  .live-dot.error { background: var(--error); box-shadow: 0 0 6px var(--error); animation: pulseDot 1s infinite; }
+  .live-dot.neutral { background: var(--ink-soft); }
+  @keyframes pulseDot { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.2); } 100% { opacity: 1; transform: scale(1); } }
+
+  /* Mode Toggle */
+  .mode-toggle { display: flex; background: linear-gradient(160deg, #f5e8cc, #eeddb6); border-radius: 12px; padding: 4px; gap: 4px; }
+  .mode-btn { flex: 1; position: relative; }
+  .mode-btn input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .mode-btn span { display: block; text-align: center; padding: 12px 6px; border-radius: 9px; font-weight: 600; font-size: 13.5px; color: var(--ink-soft); cursor: pointer; transition: all 0.2s ease; min-height: 44px; display: flex; align-items: center; justify-content: center;}
+  .mode-btn input:checked ~ span { background: var(--paper); color: var(--ink); box-shadow: 0 3px 8px rgba(120, 92, 42, 0.20); }
+  .mode-btn input:focus-visible ~ span { outline: 2px solid var(--teal); }
+
+  /* Upgraded Grid */
+  .grid-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 10px; font-family: 'Space Grotesk', sans-serif; font-size: 10.5px; color: var(--ink-label); }
+  .grid-legend .dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+  .grid-legend .occ-dot { background-image: repeating-linear-gradient(45deg, #c9b892, #c9b892 2px, #f2e4c8 2px, #f2e4c8 4px); }
+  
+  .grid-wrap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-height: 320px; overflow-y: auto; padding: 3px; scroll-behavior: smooth; }
+  
+  .grid-cell { position: relative; overflow: hidden; border-radius: 10px; border: 1.5px solid var(--paper-edge); background: #fffdf8; padding: 0; text-align: center; cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; color: var(--ink); line-height: 1.3; transition: all 0.15s ease; user-select: none; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; outline: none;}
+  .grid-cell:focus-visible { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(0, 112, 127,0.3); }
+  .grid-cell:active:not(.occupied):not(.skeleton) { transform: scale(0.92); }
+  .grid-cell .tag { display: block; font-family: 'Space Grotesk', sans-serif; font-size: 8.5px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 2px; opacity: 0.9; }
+
+  /* Tap ripple */
+  .grid-cell .ripple { position: absolute; border-radius: 50%; background: rgba(255, 183, 3, 0.5); transform: scale(0); pointer-events: none; animation: rippleOut 0.5s ease-out forwards; }
+  @keyframes rippleOut { to { transform: scale(2.6); opacity: 0; } }
+
+  /* Cells landing into a selected state */
+  @keyframes cellLand { 0% { transform: scale(0.82); opacity: 0.4; } 60% { transform: scale(1.06); } 100% { transform: scale(1); opacity: 1; } }
+  
+  .grid-cell.occupied { cursor: not-allowed; color: #a89878; background-image: repeating-linear-gradient(45deg, var(--paper-edge), var(--paper-edge) 4px, #fffdf8 4px, #fffdf8 9px); }
+  .grid-cell.start-cell { background: linear-gradient(135deg, #00939f 0%, var(--teal) 55%, #004d57 100%); border-color: var(--teal); color: #fff; box-shadow: 0 4px 10px rgba(0, 112, 127, 0.35), inset 0 1px 0 rgba(255,255,255,0.2); animation: cellLand 0.32s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .grid-cell.stop-cell { background: linear-gradient(135deg, #ff5484 0%, var(--coral) 55%, #c4184f 100%); border-color: var(--coral); color: #fff; box-shadow: 0 4px 10px rgba(255, 46, 108, 0.35), inset 0 1px 0 rgba(255,255,255,0.2); animation: cellLand 0.32s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .grid-cell.between-cell { background: repeating-linear-gradient(45deg, rgba(255, 183, 3, 0.24) 0 10px, rgba(255, 183, 3, 0.14) 10px 20px); background-size: 200% 200%; border-color: var(--gold); color: var(--gold-dark); animation: sweepMove 3.2s linear infinite; }
+  @keyframes sweepMove { from { background-position: 0 0; } to { background-position: 40px 0; } }
+  .grid-cell.club-cell { background: linear-gradient(135deg, var(--gold-foil) 0%, var(--gold) 50%, var(--gold-dark) 100%); border-color: var(--gold-dark); color: #2a1400; box-shadow: 0 4px 10px rgba(255, 183, 3, 0.35), inset 0 1px 0 rgba(255,255,255,0.5); animation: cellLand 0.32s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  
+  /* Skeleton Grid Cells */
+  .grid-cell.skeleton { background: linear-gradient(90deg, rgba(201, 184, 146, 0.15) 25%, rgba(201, 184, 146, 0.3) 50%, rgba(201, 184, 146, 0.15) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-color: transparent; color: transparent; pointer-events: none; }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+  /* Sticky Footer */
+  .sticky-footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 500; background: var(--paper); border-top: 2px solid var(--paper-edge); box-shadow: 0 -8px 24px rgba(13, 2, 33, 0.28); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+  .sticky-footer.visible { transform: translateY(0); }
+  .sticky-footer .sf-info { line-height: 1.3; min-width: 0; }
+  .sticky-footer .sf-time { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sticky-footer .sf-sub { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-label); margin-top: 2px; }
+  .sticky-footer .sf-btn { flex-shrink: 0; padding: 14px 20px; border: none; border-radius: 12px; background: linear-gradient(180deg, var(--gold-foil) 0%, var(--gold) 42%, var(--gold-dark) 100%); color: #2a1400; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 14px; box-shadow: 0 6px 0 var(--gold-dark); white-space: nowrap; transition: opacity 0.3s ease, filter 0.3s ease, transform 0.15s ease; cursor: pointer; min-height: 48px;}
+  .sticky-footer .sf-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 var(--gold-dark); }
+  .sticky-footer .sf-btn:disabled { opacity: 0.55; cursor: not-allowed; filter: grayscale(50%); }
+  .sticky-footer .sf-btn.sf-armed { animation: sfArm 0.6s ease-out; }
+  @keyframes sfArm { 0% { box-shadow: 0 6px 0 var(--gold-dark), 0 0 0 rgba(255, 183, 3, 0); } 45% { box-shadow: 0 6px 0 var(--gold-dark), 0 0 28px 8px rgba(255, 183, 3, 0.55); } 100% { box-shadow: 0 6px 0 var(--gold-dark), 0 0 0 rgba(255, 183, 3, 0); } }
+
+  /* Timer & A11y */
+  .timer-box { display: none; text-align: center; background: linear-gradient(160deg, rgba(18, 164, 84, 0.14), rgba(18, 164, 84, 0.05)); border: 2px solid var(--success); border-radius: 14px; padding: 16px; margin-bottom: 20px; animation: rise 0.3s ease both; }
+  .timer-label { font-size: 11px; text-transform: uppercase; font-weight: 700; color: var(--success); letter-spacing: 1.5px; margin-bottom: 4px; display: flex; justify-content: center; align-items: center; gap: 8px;}
+  .timer-text { font-family: 'JetBrains Mono', monospace; font-size: 32px; font-weight: 700; color: var(--ink); margin: 0; line-height: 1.1; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  .footnote { display: flex; justify-content: space-between; color: rgba(255, 246, 232, 0.62); font-family: 'JetBrains Mono', monospace; font-size: 11px; margin-top: 16px; }
+
+  /* Admin Portal entry button (public-facing, opens the admin layer) */
+  .admin-portal-btn { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 18px auto 0; padding: 10px 20px; min-height: 40px; border-radius: 999px; border: 1px solid rgba(255, 246, 232, 0.16); background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); backdrop-filter: blur(6px); color: rgba(255, 246, 232, 0.7); font-family: 'Space Grotesk', sans-serif; font-size: 12.5px; font-weight: 600; letter-spacing: 0.3px; cursor: pointer; transition: all 0.2s ease; }
+  .admin-portal-btn svg { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.85; }
+  .admin-portal-btn:hover { border-color: rgba(255, 183, 3, 0.4); color: var(--gold-foil); background: linear-gradient(180deg, rgba(255,183,3,0.14), rgba(255,183,3,0.04)); transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,0,0,0.25); }
+  .admin-portal-btn:active { transform: translateY(0); }
+  .admin-portal-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(255, 183, 3, 0.4); }
+
+  /* Receipt Modal with QR */
+  .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(10, 1, 26, 0.87); backdrop-filter: blur(5px); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+  .modal-overlay.active { opacity: 1; pointer-events: auto; }
+  .cinema-receipt { background: #fff; width: 90%; max-width: 320px; border-radius: 16px; overflow: hidden; box-shadow: 0 24px 60px var(--shadow-deep), 0 4px 12px rgba(0,0,0,0.35); transform: translateY(30px) scale(0.95); transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); position: relative; }
+  .modal-overlay.active .cinema-receipt { transform: translateY(0) scale(1); }
+  
+  /* Motion Pairing: Ticket-Issue Thunk + Gold Flash */
+  @keyframes goldFlash { 0% { transform: scale(1) rotate(0deg); box-shadow: 0 0 0 rgba(255, 183, 3,0); } 14% { transform: scale(1.055) rotate(-1.1deg); } 28% { transform: scale(0.99) rotate(0.6deg); } 42% { transform: scale(1.012) rotate(0deg); box-shadow: 0 0 60px 20px rgba(255, 183, 3,0.5); } 100% { transform: scale(1) rotate(0deg); box-shadow: 0 20px 50px rgba(0,0,0,0.6); } }
+  .modal-overlay.active .cinema-receipt.success-flash { animation: goldFlash 0.9s cubic-bezier(0.3, 1.4, 0.5, 1); }
+
+  .issue-stamp { position: absolute; top: 14px; right: 14px; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 2px; color: var(--gold); border: 2px solid var(--gold); border-radius: 6px; padding: 3px 8px; transform: rotate(-10deg) scale(1.6); opacity: 0; pointer-events: none; z-index: 3; }
+  .modal-overlay.active .cinema-receipt.success-flash .issue-stamp { animation: stampIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.24s both; }
+  @keyframes stampIn { 0% { opacity: 0; transform: rotate(-10deg) scale(2.4); } 60% { opacity: 1; transform: rotate(-10deg) scale(0.88); } 100% { opacity: 1; transform: rotate(-10deg) scale(1); } }
+
+  .cinema-receipt::before, .cinema-receipt::after { content: ''; position: absolute; top: 75px; width: 30px; height: 30px; background: #1c0f3d; border-radius: 50%; z-index: 2; }
+  .cinema-receipt::before { left: -15px; } .cinema-receipt::after { right: -15px; }
+  .receipt-top { position: relative; background: var(--ink); color: #fff; padding: 24px 20px; text-align: center; border-bottom: 2px dashed #4a3f66; }
+  .receipt-top h2 { margin: 0 0 4px 0; font-family: 'Fredoka', sans-serif; font-size: 22px; color: var(--gold); }
+  .receipt-top p { margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--teal-soft); letter-spacing: 2px; }
+  .receipt-middle { padding: 30px 24px 20px; background: linear-gradient(180deg, #fffdf8 0%, #fff9ee 100%); }
+  .receipt-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .r-label { font-size: 11px; font-weight: 600; color: var(--ink-label); text-transform: uppercase; }
+  .r-value { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700; color: var(--ink); text-align: right; }
+  
+  /* QR Code Section */
+  .receipt-bottom { background: linear-gradient(180deg, #f7ecda 0%, #f0dfc2 100%); padding: 24px 20px; text-align: center; border-top: 2px dashed #ddd; display: flex; flex-direction: column; align-items: center; }
+  #receiptQr { background: #fff; padding: 10px; border-radius: 8px; margin-bottom: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+  #receiptQr img { display: block; margin: 0 auto; }
+  .barcode-text { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; color: var(--ink-label); letter-spacing: 1px;}
+
+  /* Copy Booking ID button (receipt) */
+  .copy-id-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: none; border-radius: 6px; background: rgba(122, 111, 148, 0.12); color: var(--ink-soft); cursor: pointer; transition: all 0.15s ease; flex-shrink: 0; }
+  .copy-id-btn svg { width: 12px; height: 12px; }
+  .copy-id-btn:hover { background: rgba(255, 183, 3, 0.18); color: var(--gold-dark); }
+  .copy-id-btn:active { transform: scale(0.9); }
+  .copy-id-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(255, 183, 3, 0.5); }
+  
+  .modal-actions { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; width: 90%; max-width: 320px; }
+  .modal-btn { padding: 14px 20px; border-radius: 12px; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 15px; cursor: pointer; border: none; transition: opacity 0.2s ease; min-height: 48px;}
+  .modal-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-print { background: var(--gold); color: #2a1400; flex: 1; }
+  .btn-close { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2); flex: 1; }
+  @media print { body * { visibility: hidden; } .modal-overlay { background: transparent; position: absolute; left: 0; top: 0; align-items: flex-start; padding: 0; } #cinemaReceipt, #cinemaReceipt * { visibility: visible; } #cinemaReceipt { position: absolute; left: 0; top: 0; box-shadow: none; transform: none; width: 100%; max-width: 400px; border: 1px solid #ddd; } .cinema-receipt::before, .cinema-receipt::after, .modal-actions, .copy-id-btn { display: none; } }
+
+  /* Custom Toast Container (Shared) */
+  #toastContainer { position: fixed; bottom: 24px; right: 24px; left: 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 10001; pointer-events: none; }
+  @media(min-width: 768px) { #toastContainer { left: auto; align-items: flex-end; } }
+  .admin-toast { background: #211347; color: #fff; padding: 16px 24px; border-radius: 12px; font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); transform: translateY(120%); animation: toastUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; pointer-events: auto; max-width: 350px; }
+  .admin-toast.hiding { animation: toastDown 0.3s ease forwards; }
+  .admin-toast.success { border-left: 4px solid var(--success); }
+  .admin-toast.error { border-left: 4px solid var(--error); animation: toastUpShake 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+  @keyframes toastUp { to { transform: translateY(0); } }
+  @keyframes toastDown { to { transform: translateY(120%); opacity: 0; } }
+  @keyframes toastUpShake { 0% {transform: translateY(120%);} 60% {transform: translateY(-10px) translateX(-5px);} 80% {transform: translateY(0) translateX(5px);} 100% {transform: translateY(0) translateX(0);} }
+
+  /* Reduced motion: mute the ambient/decorative public animations, keep instant state changes */
+  @media (prefers-reduced-motion: reduce) {
+    .stage::before, .goose-icon, .ticket-header, .ticket-body > *, .table-card input:checked ~ .table-card-body,
+    .status-pill.pill-flip, .grid-cell.start-cell, .grid-cell.stop-cell, .grid-cell.club-cell, .grid-cell.between-cell,
+    .grid-cell .ripple, .sticky-footer .sf-btn.sf-armed, .modal-overlay.active .cinema-receipt.success-flash, .issue-stamp {
+      animation: none !important;
+    }
+    .ticket-header, .ticket-body > * { opacity: 1 !important; transform: none !important; }
+    .issue-stamp { opacity: 1 !important; transform: rotate(-10deg) scale(1) !important; }
+  }
+
+  /* ==========================================
+     SAAS-GRADE ADMIN UI
+     ========================================== */
+  #adminLayer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0a0118; color: #e6e1f5; z-index: 9999; display: none; overflow: hidden; font-family: 'Space Grotesk', sans-serif; }
+  #adminLoginScreen { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at center, #0d0221 0%, #0a0118 100%); z-index: 20; }
+  .login-box { background: rgba(28, 15, 61, 0.7); backdrop-filter: blur(12px); padding: 48px; border-radius: 24px; text-align: center; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 24px 48px rgba(0,0,0,0.4); width: 100%; max-width: 380px; }
+  .admin-brand { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 32px; }
+  .admin-brand h2 { margin: 0; color: #fff; font-family: 'Fredoka', sans-serif; font-size: 24px; letter-spacing: 1px; }
+  .admin-brand svg { width: 32px; height: 32px; color: var(--gold); }
+  .login-box input { background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); color: var(--gold); padding: 16px; border-radius: 12px; width: 100%; text-align: center; font-size: 28px; letter-spacing: 8px; margin-bottom: 24px; font-family: 'JetBrains Mono', monospace; outline: none; transition: border-color 0.2s; }
+  .login-box input:focus { border-color: var(--teal); }
+  .login-box button { background: var(--teal); color: #fff; border: none; padding: 16px; border-radius: 12px; font-weight: 600; cursor: pointer; width: 100%; font-size: 16px; font-family: 'Space Grotesk', sans-serif; transition: transform 0.1s, background 0.2s; }
+  .login-box button:active { transform: scale(0.98); }
+  .login-box button:hover { background: #00565f; }
+  .admin-dashboard { display: none; width: 100%; height: 100%; display: flex; flex-direction: row; }
+  .sidebar { width: 260px; background: #150a2e; border-right: 1px solid rgba(255,255,255,0.05); display: flex; flex-direction: column; padding: 24px 16px; transition: transform 0.3s ease; }
+  .sidebar-header { margin-bottom: 40px; padding: 0 12px; }
+  .sidebar-header h2 { color: #fff; font-family: 'Fredoka', sans-serif; font-size: 20px; margin: 0; display: flex; align-items: center; gap: 10px; }
+  .nav-menu { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .nav-item { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 12px; color: var(--ink-soft); text-decoration: none; font-weight: 500; font-size: 15px; cursor: pointer; transition: all 0.2s ease; border: 1px solid transparent; }
+  .nav-item:hover { color: #fff; background: rgba(255,255,255,0.03); }
+  .nav-item.active { background: rgba(0, 112, 127, 0.15); color: var(--teal); border-color: rgba(0, 112, 127, 0.3); }
+  .nav-item svg { width: 20px; height: 20px; }
+  .sidebar-footer { padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.05); }
+  .logout-btn { color: var(--error); background: rgba(232, 48, 74, 0.1); width: 100%; text-align: left; }
+  .logout-btn:hover { background: rgba(232, 48, 74, 0.2); color: #fff; }
+  .main-content { flex: 1; overflow-y: auto; padding: 40px; background: var(--bg-1); scroll-behavior: smooth; }
+  .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; }
+  .top-bar h1 { margin: 0; color: #fff; font-family: 'JetBrains Mono', monospace; font-size: 28px; }
+  .view-section { display: none; animation: fadeIn 0.4s ease; }
+  .view-section.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 32px; }
+  .kpi-card { background: #1c0f3d; border: 1px solid rgba(255,255,255,0.06); padding: 24px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); position: relative; overflow: hidden; }
+  .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: var(--teal); border-radius: 4px 0 0 4px; }
+  .kpi-title { font-size: 13px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; margin-bottom: 12px; }
+  .kpi-value { font-family: 'JetBrains Mono', monospace; font-size: 32px; color: #fff; font-weight: 700; line-height: 1; }
+  .kpi-trend { font-size: 12px; margin-top: 12px; display: inline-block; padding: 4px 8px; border-radius: 20px; background: rgba(18, 164, 84, 0.15); color: var(--success); font-weight: 600; }
+  .panel { background: #1c0f3d; border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 24px; margin-bottom: 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+  .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 16px; }
+  .panel-header h2 { margin: 0; font-size: 18px; color: #fff; }
+  .chart-container { height: 280px; width: 100%; position: relative; }
+  .table-controls { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  .search-input { flex: 1; min-width: 200px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 12px 16px; border-radius: 10px; font-family: 'Space Grotesk', sans-serif; outline: none; }
+  .search-input:focus { border-color: var(--teal); }
+  .admin-table { width: 100%; border-collapse: separate; border-spacing: 0; font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+  .admin-table th { text-align: left; padding: 14px 16px; color: var(--ink-soft); font-family: 'Space Grotesk', sans-serif; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid rgba(255,255,255,0.05); cursor: pointer; user-select: none; }
+  .admin-table th:hover { color: #fff; }
+  .admin-table td { padding: 16px; border-bottom: 1px solid rgba(255,255,255,0.03); color: #e6e1f5; vertical-align: middle; }
+  .admin-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .badge { padding: 6px 10px; border-radius: 6px; font-weight: 700; font-size: 11px; letter-spacing: 0.5px; }
+  .badge-t1 { background: rgba(0, 112, 127, 0.15); color: var(--teal); border: 1px solid rgba(0, 112, 127, 0.3); }
+  .badge-t2 { background: rgba(255, 183, 3, 0.15); color: var(--gold); border: 1px solid rgba(255, 183, 3, 0.3); }
+  .badge-active { background: rgba(18, 164, 84, 0.15); color: var(--success); }
+  .badge-exhaust { background: rgba(232, 48, 74, 0.15); color: var(--error); }
+  .btn-icon { background: rgba(255,255,255,0.05); border: none; color: var(--ink-soft); padding: 8px; border-radius: 6px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; }
+  .btn-icon:hover { background: var(--teal); color: #fff; }
+  .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; color: var(--ink-soft); font-size: 13px; }
+  .page-btns { display: flex; gap: 8px; }
+  .page-btn { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  .page-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .hw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media(max-width: 900px) { .hw-grid { grid-template-columns: 1fr; } }
+  .hw-card { background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; }
+  .hw-status-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; font-family: 'JetBrains Mono', monospace; font-size: 14px; }
+  .override-group { display: flex; gap: 10px; }
+  .hw-btn { flex: 1; padding: 14px; border-radius: 8px; font-weight: 600; font-family: 'Space Grotesk', sans-serif; cursor: pointer; border: none; transition: transform 0.1s; display: flex; justify-content: center; align-items: center; gap: 8px; }
+  .hw-btn:active { transform: scale(0.97); }
+  .hw-btn-open { background: rgba(255, 46, 108, 0.15); color: var(--coral); border: 1px solid rgba(255, 46, 108, 0.3); }
+  .hw-btn-test { background: rgba(0, 112, 127, 0.15); color: var(--teal); border: 1px solid rgba(0, 112, 127, 0.3); }
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--ink-soft); font-family: 'Space Grotesk', sans-serif; }
+  .empty-state svg { width: 48px; height: 48px; margin-bottom: 16px; opacity: 0.5; }
+  #adminModalOverlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(4px); z-index: 10000; display: none; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s ease; }
+  #adminModalOverlay.active { display: flex; opacity: 1; }
+  .admin-modal { background: #1c0f3d; border: 1px solid #3a2a5c; width: 90%; max-width: 400px; border-radius: 16px; padding: 32px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); transform: translateY(20px); transition: transform 0.3s ease; }
+  #adminModalOverlay.active .admin-modal { transform: translateY(0); }
+  .admin-modal-icon { width: 48px; height: 48px; color: var(--coral); margin-bottom: 16px; }
+  .admin-modal h3 { margin: 0 0 12px 0; color: #fff; font-size: 20px; font-family: 'Fredoka', sans-serif; }
+  .admin-modal p { margin: 0 0 24px 0; color: var(--ink-soft); font-size: 14px; line-height: 1.5; }
+  .admin-modal-actions { display: flex; gap: 12px; }
+  .admin-modal-btn { flex: 1; padding: 14px; border-radius: 10px; font-weight: 600; cursor: pointer; border: none; font-family: 'Space Grotesk', sans-serif; }
+  .modal-cancel { background: rgba(255,255,255,0.05); color: #fff; }
+  .modal-cancel:hover { background: rgba(255,255,255,0.1); }
+  .modal-confirm { background: var(--coral); color: #fff; }
+  .modal-confirm:hover { background: #d81b60; }
+  .add-code-form { display: flex; gap: 12px; margin-bottom: 24px; background: rgba(0,0,0,0.2); padding: 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); }
+  .add-code-form input { flex: 1; background: #1c0f3d; border: 1px solid #3a2a5c; color: #fff; padding: 12px 16px; border-radius: 8px; outline: none; font-family: 'JetBrains Mono', monospace; }
+  .add-code-form input:focus { border-color: var(--teal); }
+  .add-code-form input[type="number"] { flex: 0 0 100px; }
+  .btn-primary { background: var(--teal); color: #fff; border: none; padding: 0 24px; border-radius: 8px; font-weight: 600; cursor: pointer; font-family: 'Space Grotesk', sans-serif; }
+  @media(max-width: 768px) {
+    .admin-dashboard { flex-direction: column; }
+    .sidebar { width: 100%; height: auto; flex-direction: row; justify-content: space-between; align-items: center; padding: 12px 20px; border-right: none; border-bottom: 1px solid rgba(255,255,255,0.05); z-index: 10; background: #0a0118;}
+    .sidebar-header { margin: 0; padding: 0; }
+    .nav-menu { flex-direction: row; position: fixed; bottom: 0; left: 0; right: 0; background: #150a2e; padding: 12px 16px; border-top: 1px solid rgba(255,255,255,0.05); justify-content: space-around; z-index: 100; gap: 0;}
+    .nav-item { flex-direction: column; gap: 4px; padding: 8px; font-size: 11px; }
+    .nav-item span { display: block; }
+    .sidebar-footer { display: none; } 
+    .main-content { padding: 20px 16px 80px; } 
+    .top-bar { flex-direction: column; align-items: flex-start; gap: 16px; margin-bottom: 24px; }
+    .admin-table thead { display: none; }
+    .admin-table tr { display: flex; flex-direction: column; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; margin-bottom: 16px; padding: 12px; }
+    .admin-table td { border: none; padding: 8px 0; display: flex; justify-content: space-between; align-items: center; }
+    .admin-table td::before { content: attr(data-label); color: var(--ink-soft); font-family: 'Space Grotesk', sans-serif; font-size: 11px; text-transform: uppercase; }
+  }
+</style>
+</head>
+<body>
+
+<!-- PUBLIC APP UI -->
+<div class="stage" id="publicStage">
+  <div class="ticket">
+    <div class="notch notch-left"></div><div class="notch notch-right"></div>
+    <div class="ticket-header" tabindex="0">
+      <div class="brand" id="secretLogoTrigger" title="Admin Access">
+        <svg class="goose-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="21" cy="31" rx="14" ry="10"></ellipse><path d="M17 23C17 13 25 6 34 6"></path><path d="M13 29c4-2 9-2 12 1"></path><circle cx="35" cy="6" r="3.2"></circle><path d="M38 5.2l5 1.3-4 2.6z" fill="currentColor" stroke="none"></path><circle cx="36" cy="5.2" r="0.7" fill="currentColor" stroke="none"></circle></svg>
+        <span><span class="brand-name">FOOSBALL</span><span class="brand-tag">Arcade Activation</span></span>
+      </div>
+      <div id="liveClock" class="live-clock">00:00:00</div>
+    </div>
+    <div class="perforation"></div>
+
+    <!-- Hitting enter on mobile keyboard cleanly submits the form -->
+    <form id="ticketForm" onsubmit="event.preventDefault(); activateDevice();">
+      <div class="ticket-body">
+        
+        <!-- NEW: Global Live Timer Header -->
+        <div id="timerBox" class="timer-box" aria-hidden="true">
+          <span class="timer-label"><span class="live-dot online" style="background:var(--success); box-shadow: 0 0 6px var(--success);"></span> Session In Progress</span>
+          <p id="countdownText" class="timer-text">00:00</p>
+        </div>
+
+        <!-- STUB 1: TABLE -->
+        <div class="stub active" id="stub1">
+          <div class="stub-head"><span class="stub-num">01</span><h2 class="stub-title">Choose your table</h2></div>
+          <div class="stub-content table-grid" role="radiogroup">
+            <label class="table-card"><input type="radio" name="machineId" value="machine1" checked>
+              <span class="table-card-body">
+                <svg class="table-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="1.5"></rect><line x1="8" y1="6" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="18"></line><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"></circle></svg>
+                <span class="table-card-name">Table 1</span><span class="status-pill loading" data-pill="machine1"><span class="live-dot neutral"></span> Checking…</span>
+              </span>
+            </label>
+            <label class="table-card"><input type="radio" name="machineId" value="machine2">
+              <span class="table-card-body">
+                <svg class="table-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="1.5"></rect><line x1="8" y1="6" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="18"></line><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"></circle></svg>
+                <span class="table-card-name">Table 2</span><span class="status-pill loading" data-pill="machine2"><span class="live-dot neutral"></span> Checking…</span>
+              </span>
+            </label>
+          </div>
+          <div class="stub-summary">
+            <span class="summary-text" id="summary1">Table 1 Selected</span>
+            <button type="button" class="btn-edit" onclick="editStub(1)">Edit</button>
+          </div>
+        </div>
+        <div class="perforation"></div>
+
+        <!-- STUB 2: TIME & MODE -->
+        <div class="stub inactive" id="stub2">
+          <div class="stub-head"><span class="stub-num">02</span><h2 class="stub-title">Pick your time</h2></div>
+          <div class="stub-content">
+            <div class="field">
+              <span class="row-label">Player Type</span>
+              <div class="mode-toggle">
+                <label class="mode-btn"><input type="radio" name="playerType" value="external" checked><span>External</span></label>
+                <label class="mode-btn"><input type="radio" name="playerType" value="club"><span>Club Member</span></label>
+                <label class="mode-btn"><input type="radio" name="playerType" value="unlock"><span>Use ID</span></label>
+              </div>
+            </div>
+            
+            <div class="field" id="clubPinWrap" style="display: none;">
+              <label for="clubCode">Club Ticket PIN</label>
+              <div class="input-wrap">
+                <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                <input type="text" id="clubCode" placeholder="Enter PIN from physical ticket" style="text-transform: uppercase;">
+              </div>
+            </div>
+            
+            <div class="field" id="unlockWrap" style="display: none;">
+              <label for="unlockId">Enter Booking ID</label>
+              <div class="input-wrap">
+                <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                <input type="text" id="unlockId" placeholder="e.g. ID-123456" style="text-transform: uppercase;" autocomplete="off">
+                <span class="verify-spinner" id="unlockSpinner" aria-hidden="true"></span>
+              </div>
+              <p class="unlock-hint" id="unlockHint" aria-live="polite"></p>
+
+              <!-- Booking preview: only ever populated for a booking that is currently valid (active/upcoming) -->
+              <div class="booking-preview" id="bookingPreview" aria-live="polite">
+                <div class="bp-avatar" id="bpAvatar">--</div>
+                <div class="bp-info">
+                  <div class="bp-name" id="bpName">---</div>
+                  <div class="bp-meta" id="bpMeta">---</div>
+                </div>
+                <div class="bp-status" id="bpStatus">---</div>
+              </div>
+            </div>
+
+            <div class="field" id="gridField">
+              <span class="row-label">Select your slot</span>
+              <div class="grid-legend">
+                <span><i class="dot" style="background:var(--teal)"></i>Start</span>
+                <span><i class="dot" style="background:var(--coral)"></i>Stop</span>
+                <span><i class="dot" style="background:var(--gold)"></i>Booked</span>
+                <span><i class="dot occ-dot"></i>Unavailable</span>
+              </div>
+              <div class="grid-wrap" id="timeGrid">
+                 <!-- Skeleton loaders -->
+                 <div class="grid-cell skeleton"></div><div class="grid-cell skeleton"></div>
+                 <div class="grid-cell skeleton"></div><div class="grid-cell skeleton"></div>
+                 <div class="grid-cell skeleton"></div><div class="grid-cell skeleton"></div>
+              </div>
+            </div>
+          </div>
+          <div class="stub-summary">
+            <span class="summary-text" id="summary2">15 Mins Selected</span>
+            <button type="button" class="btn-edit" onclick="editStub(2)">Edit</button>
+          </div>
+        </div>
+        <div class="perforation"></div>
+
+        <!-- STUB 3: DETAILS -->
+        <div class="stub inactive" id="stub3">
+          <div class="stub-head"><span class="stub-num">03</span><h2 class="stub-title">Player details</h2></div>
+          <div class="stub-content">
+            <div class="field">
+              <label for="name">Player name</label>
+              <div class="input-wrap">
+                <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.4"></circle><path d="M5 20c0-4.4 3.1-7 7-7s7 2.6 7 7"></path></svg>
+                <input type="text" id="name" placeholder="Enter Your Name">
+              </div>
+            </div>
+            <div class="field">
+              <label for="phone">Phone number</label>
+              <div class="input-wrap">
+                <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.6 3.4l3 1 .9 3.6-2.3 1.6a13 13 0 0 0 6.2 6.2l1.6-2.3 3.6.9 1 3c.2 1-.5 2-1.5 2.1-8 .9-15.6-6.7-14.7-14.7.1-1 1.1-1.7 2.1-1.5z"></path></svg>
+                <!-- Formatted input restricting to 10 digits via JS -->
+                <input type="tel" id="phone" placeholder="(000) 000-0000" maxlength="14">
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Screen reader announcement region -->
+        <p id="status" class="visually-hidden" role="status" aria-live="polite"></p>
+      </div>
+    </form>
+  </div>
+  <p class="footnote"><span>Keep this ticket until your session ends</span><span id="ticketSerial"></span></p>
+  <button type="button" class="admin-portal-btn" onclick="openAdminLayer()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+    Admin Portal
+  </button>
+</div>
+
+<!-- STICKY CHECKOUT FOOTER -->
+<div class="sticky-footer" id="stickyFooter">
+  <div class="sf-info">
+    <div class="sf-time" id="sfTime">Tap a start time</div>
+    <div class="sf-sub" id="sfSub">Table 1 · External Player</div>
+  </div>
+  <button type="button" class="sf-btn" id="sfBtn" disabled onclick="activateDevice()">Select a time</button>
+</div>
+
+<!-- RECEIPT MODAL -->
+<div id="receiptModal" class="modal-overlay">
+  <div class="cinema-receipt" id="cinemaReceipt">
+    <div class="receipt-top">
+      <span class="issue-stamp" aria-hidden="true">ISSUED</span>
+      <h2>FOOSBALL PASS</h2>
+      <p>FOOSBALL ARCADE CONFIRMATION</p>
+    </div>
+    <div class="receipt-middle">
+      <div class="receipt-row"><span class="r-label">Player Name</span><span class="r-value" id="rcptName">---</span></div>
+      <div class="receipt-row"><span class="r-label">Machine</span><span class="r-value" style="color:var(--coral); font-size:16px;" id="rcptTable">---</span></div>
+      <div class="receipt-row"><span class="r-label">Date</span><span class="r-value" id="rcptDate">---</span></div>
+      <div class="receipt-row"><span class="r-label">Start Time</span><span class="r-value" id="rcptTime">---</span></div>
+      <div class="receipt-row"><span class="r-label">Duration</span><span class="r-value" id="rcptDuration">---</span></div>
+      <div class="receipt-row" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #eee;">
+        <span class="r-label">Booking ID</span>
+        <span class="r-value" style="display:flex; align-items:center; gap:6px;">
+          <span id="rcptId" style="color: var(--ink-soft);">---</span>
+          <button type="button" class="copy-id-btn" title="Copy Booking ID" onclick="copyToClipboard(document.getElementById('rcptId').innerText)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+          </button>
+        </span>
+      </div>
+    </div>
+    <div class="receipt-bottom">
+      <div id="receiptQr" title="Digital Key"></div>
+      <div class="barcode-text">SCAN OR PRESENT TO UNLOCK</div>
+    </div>
+  </div>
+  
+  <div class="modal-actions">
+    <button class="modal-btn" id="receiptUnlockBtn" style="background: var(--success); color: #fff; width: 100%;" onclick="unlockFromReceipt()">🔓 UNLOCK DOOR NOW</button>
+    <div style="display: flex; gap: 12px; width: 100%;">
+      <button class="modal-btn btn-print" onclick="window.print()">Print PDF</button>
+      <button class="modal-btn btn-close" onclick="closeReceipt()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Custom Toast Container (Shared) -->
+<div id="toastContainer"></div>
+
+<!-- ==========================================
+     SAAS-GRADE ADMIN LAYER
+     ========================================== -->
+<div id="adminLayer">
+  <!-- Admin Login -->
+  <div id="adminLoginScreen">
+    <div class="login-box">
+      <div class="admin-brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        <h2>FOOSBALL ADMIN</h2>
+      </div>
+      <input type="password" id="adminPinInput" placeholder="••••" onkeypress="if(event.key==='Enter') adminLogin()">
+      <button onclick="adminLogin()">AUTHORIZE ACCESS</button>
+      <button onclick="closeAdminLayer()" style="margin-top:20px; background:transparent; border:none; color:var(--ink-soft); font-size: 14px;">&larr; Return to Arcade</button>
+    </div>
+  </div>
+
+  <div id="adminDashboard" class="admin-dashboard">
+    <nav class="sidebar">
+      <div class="sidebar-header">
+        <h2><svg viewBox="0 0 24 24" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:24px; height:24px;"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg> FOOSBALL</h2>
+      </div>
+      <div class="nav-menu">
+        <a class="nav-item active" onclick="switchAdminTab('overview', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+          <span>Overview</span>
+        </a>
+        <a class="nav-item" onclick="switchAdminTab('bookings', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          <span>Bookings</span>
+        </a>
+        <a class="nav-item" onclick="switchAdminTab('codes', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+          <span>Club Codes</span>
+        </a>
+        <a class="nav-item" onclick="switchAdminTab('hardware', this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect><rect x="9" y="9" width="6" height="6"></rect><line x1="9" y1="1" x2="9" y2="4"></line><line x1="15" y1="1" x2="15" y2="4"></line><line x1="9" y1="20" x2="9" y2="23"></line><line x1="15" y1="20" x2="15" y2="23"></line><line x1="20" y1="9" x2="23" y2="9"></line><line x1="20" y1="14" x2="23" y2="14"></line><line x1="1" y1="9" x2="4" y2="9"></line><line x1="1" y1="14" x2="4" y2="14"></line></svg>
+          <span>Hardware</span>
+        </a>
+      </div>
+      <div class="sidebar-footer">
+        <button class="nav-item logout-btn" onclick="adminLogout()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+          <span>Lock Dashboard</span>
+        </button>
+      </div>
+    </nav>
+
+    <main class="main-content">
+      <section id="tab-overview" class="view-section active">
+        <div class="top-bar"><h1>Dashboard Overview</h1></div>
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-title">Total Revenue</div><div class="kpi-value" id="statRev" class="skeleton">₹0</div><div class="kpi-trend">Live Earnings</div></div>
+          <div class="kpi-card"><div class="kpi-title">Play Time</div><div class="kpi-value" id="statMins" class="skeleton">0m</div><div class="kpi-trend">Total Minutes</div></div>
+          <div class="kpi-card"><div class="kpi-title">Club Uses</div><div class="kpi-value" id="statClub" class="skeleton">0</div><div class="kpi-trend">VIP Redemptions</div></div>
+        </div>
+        <div class="panel"><div class="panel-header"><h2>Revenue Trends</h2></div><div class="chart-container"><canvas id="revenueChart"></canvas></div></div>
+      </section>
+
+      <section id="tab-bookings" class="view-section">
+        <div class="top-bar"><h1>Recent Bookings</h1></div>
+        <div class="panel">
+          <div class="table-controls"><input type="text" id="searchBookings" class="search-input" placeholder="Search by name, ID or table..." onkeyup="filterBookings()"></div>
+          <div style="overflow-x: auto;">
+            <table class="admin-table">
+              <thead><tr><th>Booking ID</th><th>Player</th><th>Table</th><th>Date & Time</th><th>Duration</th></tr></thead>
+              <tbody id="adminBookingsTable"><tr><td colspan="5" class="skeleton" style="color:transparent;">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-codes" class="view-section">
+        <div class="top-bar"><h1>Manage Club Codes</h1></div>
+        <div class="panel">
+          <div class="panel-header"><h2>Generate New Code</h2></div>
+          <div class="add-code-form">
+            <input type="text" id="adminNewCode" placeholder="Enter VIP Code (e.g. SUMMER26)" style="text-transform:uppercase;">
+            <input type="number" id="adminNewUses" placeholder="Uses" value="1" min="1">
+            <button class="btn-primary" onclick="createCode()">Generate Code</button>
+          </div>
+          <div style="overflow-x: auto;">
+            <table class="admin-table">
+              <thead><tr><th>Code</th><th>Usage Limit</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="adminCodesTable"><tr><td colspan="4" class="skeleton" style="color:transparent;">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-hardware" class="view-section">
+        <div class="top-bar"><h1>Live Hardware Telemetry</h1></div>
+        <div class="hw-grid">
+          <div class="hw-card">
+            <div class="hw-status-row"><span style="color: var(--ink-soft); text-transform: uppercase; font-weight: 600;">TABLE 1 NODE</span><div class="status-indicator" id="indicatorT1"><span class="status-dot online"></span><span id="hwT1" style="color: var(--success);">ONLINE & READY</span></div></div>
+            <div class="override-group">
+              <button class="hw-btn hw-btn-open" onclick="confirmHardwareAction('machine1', 'override')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> FORCE OPEN</button>
+              <button class="hw-btn hw-btn-test" onclick="confirmHardwareAction('machine1', 'test')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg> 1-MIN TEST</button>
+            </div>
+          </div>
+          <div class="hw-card">
+            <div class="hw-status-row"><span style="color: var(--ink-soft); text-transform: uppercase; font-weight: 600;">TABLE 2 NODE</span><div class="status-indicator" id="indicatorT2"><span class="status-dot error"></span><span id="hwT2" style="color: var(--error);">OFFLINE</span></div></div>
+            <div class="override-group">
+              <button class="hw-btn hw-btn-open" onclick="confirmHardwareAction('machine2', 'override')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> FORCE OPEN</button>
+              <button class="hw-btn hw-btn-test" onclick="confirmHardwareAction('machine2', 'test')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg> 1-MIN TEST</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="adminModalOverlay">
+  <div class="admin-modal">
+    <svg class="admin-modal-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+    <h3 id="confirmTitle">Confirm Action</h3>
+    <p id="confirmDesc">Are you sure you want to proceed?</p>
+    <div class="admin-modal-actions">
+      <button class="admin-modal-btn modal-cancel" onclick="closeAdminConfirm()">Cancel</button>
+      <button class="admin-modal-btn modal-confirm" id="confirmActionBtn">Proceed</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ==========================================
+  // SHARED: AUDIO & TOAST SYSTEM
+  // ==========================================
+  let actx = null;
+  function initAudio() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); }
+  function playClick() {
+    if (!actx) return;
+    const osc = actx.createOscillator(); const gain = actx.createGain();
+    osc.type = 'square'; osc.frequency.setValueAtTime(800, actx.currentTime); osc.frequency.exponentialRampToValueAtTime(300, actx.currentTime + 0.05);
+    gain.gain.setValueAtTime(0.1, actx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, actx.currentTime + 0.05);
+    osc.connect(gain); gain.connect(actx.destination);
+    osc.start(); osc.stop(actx.currentTime + 0.05);
+  }
+  function playError() {
+    if (!actx) return;
+    const osc = actx.createOscillator(); const gain = actx.createGain();
+    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, actx.currentTime);
+    gain.gain.setValueAtTime(0.2, actx.currentTime); gain.gain.linearRampToValueAtTime(0, actx.currentTime + 0.2);
+    osc.connect(gain); gain.connect(actx.destination);
+    osc.start(); osc.stop(actx.currentTime + 0.2);
+  }
+  function playSuccess() {
+    if (!actx) return;
+    const notes = [440, 554, 659, 880]; 
+    notes.forEach((freq, i) => {
+      const osc = actx.createOscillator(); const gain = actx.createGain();
+      osc.type = 'square'; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, actx.currentTime + (i * 0.1)); gain.gain.linearRampToValueAtTime(0.1, actx.currentTime + (i * 0.1) + 0.02); gain.gain.linearRampToValueAtTime(0, actx.currentTime + (i * 0.1) + 0.1);
+      osc.connect(gain); gain.connect(actx.destination);
+      osc.start(actx.currentTime + (i * 0.1)); osc.stop(actx.currentTime + (i * 0.1) + 0.1);
+    });
+  }
+
+  function showToast(message, type = 'success') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `admin-toast ${type}`;
+    const icon = type === 'success' ? 
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;"><polyline points="20 6 9 17 4 12"></polyline></svg>' : 
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
+    toast.innerHTML = `${icon} <span>${message}</span>`;
+    container.appendChild(toast);
+    
+    // Update screen reader text quietly
+    const srStatus = document.getElementById('status');
+    if(srStatus) srStatus.innerText = message;
+
+    setTimeout(() => { toast.classList.add('hiding'); setTimeout(() => toast.remove(), 300); }, 3500);
+  }
+
+  document.body.addEventListener('click', initAudio, { once: true });
+
+  // ==========================================
+  // PUBLIC UI LOGIC
+  // ==========================================
+  const MS_15 = 15 * 60000;
+  const RATE_PER_MIN = 10; 
+
+  const machineRadios = [...document.querySelectorAll('input[name="machineId"]')];
+  const playerRadios = [...document.querySelectorAll('input[name="playerType"]')];
+  const clubPinWrap = document.getElementById('clubPinWrap');
+  const clubCodeEl = document.getElementById('clubCode');
+  const timerBox = document.getElementById('timerBox');
+  const countdownText = document.getElementById('countdownText');
+  const gridWrap = document.getElementById('timeGrid');
+  const stickyFooter = document.getElementById('stickyFooter');
+  const sfTime = document.getElementById('sfTime');
+  const sfSub = document.getElementById('sfSub');
+  const sfBtn = document.getElementById('sfBtn');
+  const unlockIdEl = document.getElementById('unlockId');
+  const unlockSpinner = document.getElementById('unlockSpinner');
+  const unlockHint = document.getElementById('unlockHint');
+  const bookingPreview = document.getElementById('bookingPreview');
+
+  let sessionEndTimes = { machine1: 0, machine2: 0 };
+  let statusLoaded = false; let isFetchingGrid = false;
+  let gridBlocks = []; let scheduleData = []; let selStart = null; let selEnd = null;
+  let activeStub = 1;
+  let bookingCheckTimer = null; let bookingCheckSeq = 0; let currentPreviewData = null; let lastCheckedId = '';
+
+  // Phone Formatter
+  document.getElementById('phone').addEventListener('input', function (e) {
+    let x = e.target.value.replace(/\D/g, '').match(/(\d{0,3})(\d{0,3})(\d{0,4})/);
+    e.target.value = !x[2] ? x[1] : '(' + x[1] + ') ' + x[2] + (x[3] ? '-' + x[3] : '');
+  });
+
+  // ==========================================
+  // LIVE BOOKING-ID VERIFICATION (Use ID tab)
+  // Debounced lookup as the customer types. Customer name / table / time are only
+  // ever displayed once the server confirms the booking is currently valid
+  // (active or upcoming) - expired or unknown IDs reveal nothing.
+  // ==========================================
+  function initialsOf(name) {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '?';
+    return parts.length > 1 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : parts[0].slice(0, 2).toUpperCase();
+  }
+
+  function setUnlockHint(message, isWarn) {
+    if (!message) { unlockHint.classList.remove('show', 'warn'); unlockHint.textContent = ''; return; }
+    unlockHint.textContent = message;
+    unlockHint.classList.toggle('warn', !!isWarn);
+    unlockHint.classList.add('show');
+  }
+
+  function clearBookingPreview() {
+    currentPreviewData = null;
+    bookingPreview.classList.remove('show', 'state-active', 'state-upcoming');
+  }
+
+  function renderBookingPreview(data) {
+    currentPreviewData = data;
+    const machineLabel = data.machine_id === 'machine1' ? 'Table 1' : 'Table 2';
+
+    document.getElementById('bpAvatar').textContent = initialsOf(data.name);
+    document.getElementById('bpName').textContent = data.name;
+
+    bookingPreview.classList.remove('state-active', 'state-upcoming');
+    bookingPreview.classList.add('show', data.status === 'active' ? 'state-active' : 'state-upcoming');
+
+    updateBookingPreviewLive();
+    setUnlockHint('');
+  }
+
+  // Recomputes the countdown/status text every tick without re-hitting the server.
+  // Auto-hides the card the instant an active session actually expires.
+  function updateBookingPreviewLive() {
+    if (!currentPreviewData) return;
+    const data = currentPreviewData;
+    const now = Date.now();
+    const machineLabel = data.machine_id === 'machine1' ? 'Table 1' : 'Table 2';
+
+    if (now > data.scheduled_end) {
+      clearBookingPreview();
+      setUnlockHint('This booking has just expired.', true);
+      return;
+    }
+
+    if (now < data.scheduled_start) {
+      const mins = Math.max(0, Math.ceil((data.scheduled_start - now) / 60000));
+      document.getElementById('bpMeta').textContent = machineLabel + ' · ' + fmtTime(new Date(data.scheduled_start));
+      document.getElementById('bpStatus').textContent = mins <= 1 ? 'STARTING SOON' : `STARTS IN ${mins}M`;
+      if (bookingPreview.classList.contains('state-active')) { bookingPreview.classList.remove('state-active'); bookingPreview.classList.add('state-upcoming'); }
+    } else {
+      const mins = Math.max(0, Math.floor((data.scheduled_end - now) / 60000));
+      const secs = Math.max(0, Math.floor(((data.scheduled_end - now) % 60000) / 1000));
+      document.getElementById('bpMeta').textContent = machineLabel + ' · ' + String(mins).padStart(2,'0') + ':' + String(secs).padStart(2,'0') + ' left';
+      document.getElementById('bpStatus').textContent = 'IN SESSION';
+      if (bookingPreview.classList.contains('state-upcoming')) { bookingPreview.classList.remove('state-upcoming'); bookingPreview.classList.add('state-active'); }
+    }
+  }
+
+  async function checkBookingId(rawId) {
+    const id = rawId.trim().toUpperCase();
+    const seq = ++bookingCheckSeq;
+    lastCheckedId = id;
+    unlockSpinner.classList.add('show');
+
+    try {
+      const res = await fetch('/api/booking/' + encodeURIComponent(id));
+      if (seq !== bookingCheckSeq) return; // a newer keystroke superseded this request
+      unlockSpinner.classList.remove('show');
+
+      if (res.status === 404) { clearBookingPreview(); setUnlockHint('No booking found for this ID.', true); return; }
+      if (!res.ok) { clearBookingPreview(); setUnlockHint(''); return; }
+
+      const data = await res.json();
+      if (data.status === 'expired') { clearBookingPreview(); setUnlockHint('This booking has expired.', true); return; }
+      renderBookingPreview(data);
+    } catch (e) {
+      if (seq !== bookingCheckSeq) return;
+      unlockSpinner.classList.remove('show');
+    }
+  }
+
+  unlockIdEl.addEventListener('input', () => {
+    const val = unlockIdEl.value.trim();
+    clearTimeout(bookingCheckTimer);
+    unlockSpinner.classList.remove('show');
+    clearBookingPreview();
+
+    if (val.length < 4) { setUnlockHint(''); return; }
+    setUnlockHint('');
+    bookingCheckTimer = setTimeout(() => checkBookingId(val), 450);
+  });
+
+  function getSelectedMachine() { return document.querySelector('input[name="machineId"]:checked').value; }
+  function getPlayerType() { return document.querySelector('input[name="playerType"]:checked').value; }
+  document.getElementById('ticketSerial').textContent = '#' + new Date().getFullYear().toString().slice(-2) + '-' + String(Math.floor(1000 + Math.random() * 9000));
+
+  function fmtTime(d) { return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }); }
+  function ceilTo15(d) { return new Date(Math.ceil(d.getTime() / MS_15) * MS_15); }
+  function isRangeFree(start, end) { return !scheduleData.some(b => start.getTime() < b.scheduled_end && end.getTime() > b.scheduled_start); }
+
+  // Stub State Machine
+  function updateStubs() {
+    [1, 2, 3].forEach(num => {
+      const el = document.getElementById('stub' + num);
+      el.classList.remove('active', 'inactive', 'completed');
+      
+      if (num < activeStub) { el.classList.add('completed'); } 
+      else if (num === activeStub) { el.classList.add('active'); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } 
+      else { el.classList.add('inactive'); }
+    });
+  }
+
+  function editStub(num) {
+    playClick();
+    activeStub = num;
+    updateStubs();
+  }
+
+  function buildGridBlocks() {
+    gridBlocks = []; const now = new Date(); let cursor = ceilTo15(now);
+    const dayEnd = new Date(now); dayEnd.setHours(23, 45, 0, 0);
+    while (cursor.getTime() <= dayEnd.getTime()) {
+      const blockEnd = new Date(cursor.getTime() + MS_15);
+      const occupied = scheduleData.some(b => cursor.getTime() < b.scheduled_end && blockEnd.getTime() > b.scheduled_start);
+      gridBlocks.push({ time: new Date(cursor), occupied }); cursor = new Date(cursor.getTime() + MS_15);
+    }
+  }
+
+  function renderGrid() {
+    if (isFetchingGrid) {
+      gridWrap.innerHTML = Array(8).fill('<div class="grid-cell skeleton"></div>').join('');
+      return;
+    }
+    if (gridBlocks.length === 0) { gridWrap.innerHTML = '<div class="grid-empty-msg">No slots remaining today. Check back tomorrow!</div>'; return; }
+    
+    const pType = getPlayerType();
+    const startT = selStart ? selStart.getTime() : null;
+    const endT = selEnd ? selEnd.getTime() : null;
+
+    gridWrap.innerHTML = gridBlocks.map(b => {
+      const t = b.time.getTime(); let cls = 'grid-cell'; let tag = '';
+      if (b.occupied) { cls += ' occupied'; } 
+      else if (pType === 'club' && startT !== null && t === startT) { cls += ' club-cell'; tag = 'SELECTED'; } 
+      else if (pType === 'external' && startT !== null && t === startT) { cls += ' start-cell'; tag = 'START'; } 
+      else if (pType === 'external' && endT !== null && t === endT) { cls += ' stop-cell'; tag = 'STOP'; } 
+      else if (pType === 'external' && startT !== null && endT !== null && t > startT && t < endT) { cls += ' between-cell'; }
+      return `<div tabindex="0" class="${cls}" data-t="${t}">${tag ? '<span class="tag">'+tag+'</span>' : ''}${fmtTime(b.time)}</div>`;
+    }).join('');
+  }
+
+  function spawnRipple(cell, evt) {
+    const rect = cell.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height);
+    const ripple = document.createElement('span');
+    ripple.className = 'ripple';
+    ripple.style.width = ripple.style.height = size + 'px';
+    const cx = (evt && evt.clientX) ? evt.clientX : rect.left + rect.width / 2;
+    const cy = (evt && evt.clientY) ? evt.clientY : rect.top + rect.height / 2;
+    ripple.style.left = (cx - rect.left - size / 2) + 'px';
+    ripple.style.top = (cy - rect.top - size / 2) + 'px';
+    cell.appendChild(ripple);
+    ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
+  }
+
+  gridWrap.addEventListener('click', (e) => {
+    if (gridWrap.classList.contains('grid-locked')) return;
+    const cell = e.target.closest('.grid-cell');
+    if (!cell || cell.classList.contains('occupied') || cell.classList.contains('skeleton')) { if(cell && !cell.classList.contains('skeleton')) playError(); return; }
+    playClick(); 
+    spawnRipple(cell, e);
+
+    const tapTime = new Date(parseInt(cell.dataset.t, 10));
+    const pType = getPlayerType();
+
+    if (pType === 'club') { 
+      selStart = tapTime; selEnd = new Date(tapTime.getTime() + MS_15); 
+      activeStub = 3; updateStubs(); document.getElementById('summary2').innerText = '15m Slot Selected';
+    } 
+    else if (!selStart) { selStart = tapTime; selEnd = null; } 
+    else if (!selEnd) {
+      if (tapTime.getTime() === selStart.getTime()) { selStart = null; } 
+      else if (tapTime.getTime() < selStart.getTime()) { selStart = tapTime; } 
+      else if (isRangeFree(selStart, tapTime)) { 
+        selEnd = tapTime; 
+        activeStub = 3; updateStubs(); 
+        const mins = Math.round((selEnd.getTime() - selStart.getTime()) / 60000);
+        document.getElementById('summary2').innerText = `${mins}m Slot Selected`;
+      } 
+      else { playError(); showToast('That range crosses an already-booked slot.', 'error'); }
+    } else { selStart = tapTime; selEnd = null; }
+    
+    renderGrid(); updateFooter();
+  });
+
+  playerRadios.forEach(r => r.addEventListener('click', () => { 
+    playClick(); 
+    const pType = getPlayerType();
+    
+    clubPinWrap.style.display = (pType === 'club') ? 'block' : 'none';
+    document.getElementById('unlockWrap').style.display = (pType === 'unlock') ? 'block' : 'none';
+    document.getElementById('gridField').style.display = (pType === 'unlock') ? 'none' : 'block';
+    document.getElementById('stub3').style.display = (pType === 'unlock') ? 'none' : 'block';
+
+    if (pType !== 'club') { clubCodeEl.value = ''; clubCodeEl.parentElement.classList.remove('field-error'); }
+    if (pType !== 'unlock') {
+      document.getElementById('unlockId').value = ''; document.getElementById('unlockId').parentElement.classList.remove('field-error');
+      clearTimeout(bookingCheckTimer); unlockSpinner.classList.remove('show'); clearBookingPreview(); setUnlockHint('');
+    }
+
+    selStart = null; selEnd = null; 
+    renderGrid(); 
+    updateFooter(); 
+  }));
+
+  machineRadios.forEach(r => r.addEventListener('click', () => { 
+    playClick(); 
+    selStart = null; selEnd = null; 
+    document.getElementById('summary1').innerText = `Table ${getSelectedMachine() === 'machine1' ? '1' : '2'} Selected`;
+    activeStub = 2; updateStubs();
+    fetchSchedule(getSelectedMachine()); 
+    renderUI(); 
+  }));
+
+  function triggerErrorShake(elementId) {
+    playError();
+    const el = document.getElementById(elementId).parentElement;
+    el.classList.remove('field-error');
+    void el.offsetWidth; 
+    el.classList.add('field-error');
+  }
+
+  function armFooterBtn() {
+    if (sfBtn.classList.contains('sf-armed')) return;
+    sfBtn.classList.add('sf-armed');
+    sfBtn.addEventListener('animationend', () => sfBtn.classList.remove('sf-armed'), { once: true });
+  }
+
+  function updateFooter() {
+    const wasDisabled = sfBtn.disabled;
+    const pType = getPlayerType();
+    const machineLabel = getSelectedMachine() === 'machine1' ? 'Table 1' : 'Table 2';
+
+    if (pType === 'unlock') {
+        stickyFooter.classList.add('visible');
+        sfTime.textContent = 'Unlock ' + machineLabel;
+        sfSub.textContent = 'Enter your Booking ID to open the door';
+        sfBtn.disabled = false;
+        sfBtn.textContent = 'Unlock Door';
+        if (wasDisabled) armFooterBtn();
+        return;
+    }
+
+    if (!selStart) { stickyFooter.classList.remove('visible'); return; }
+    stickyFooter.classList.add('visible');
+
+    if (!selEnd) {
+      sfTime.textContent = fmtTime(selStart) + ' – tap a stop time';
+      sfSub.textContent = machineLabel + (pType === 'club' ? ' · Club Member' : ' · External Player');
+      sfBtn.disabled = true; sfBtn.textContent = 'Select a stop time'; return;
+    }
+
+    const minutes = Math.round((selEnd.getTime() - selStart.getTime()) / 60000);
+    sfTime.textContent = fmtTime(selStart) + ' – ' + fmtTime(selEnd);
+    
+    if (pType === 'club') {
+      sfSub.textContent = machineLabel + ' · ' + minutes + 'm · Club redemption';
+      sfBtn.textContent = 'Redeem Code & Book';
+    } else {
+      const price = minutes * RATE_PER_MIN;
+      sfSub.textContent = machineLabel + ' · ' + minutes + 'm booked · ₹' + price;
+      sfBtn.textContent = 'Pay & Book — ₹' + price;
+    }
+    sfBtn.disabled = false;
+    if (wasDisabled) armFooterBtn();
+  }
+
+  async function fetchSchedule(machineId) {
+    isFetchingGrid = true; renderGrid();
+    try {
+      const res = await fetch('/api/schedule/' + machineId);
+      scheduleData = res.ok ? await res.json() : [];
+    } catch (e) { scheduleData = []; }
+    isFetchingGrid = false;
+    buildGridBlocks();
+    
+    // SMART EXPIRATION: Prevents the user from hitting a dead end if their selection drops off the grid
+    if (selStart) {
+        const isOccupied = scheduleData.some(b => selStart.getTime() < b.scheduled_end && (selStart.getTime() + MS_15) > b.scheduled_start);
+        const isPast = selStart.getTime() < Date.now() - 60000; 
+        
+        if (isOccupied || isPast) { 
+            selStart = null; selEnd = null; 
+            if (activeStub === 3) { activeStub = 2; updateStubs(); showToast(isPast ? 'Slot time passed.' : 'Slot no longer available.', 'error'); }
+        } else if (selEnd && !isRangeFree(selStart, selEnd)) { 
+            selEnd = null; 
+            if (activeStub === 3) { activeStub = 2; updateStubs(); showToast('Part of your slot was booked.', 'error'); }
+        }
+    }
+    
+    renderGrid(); updateFooter();
+  }
+
+  function tickClock() { document.getElementById('liveClock').textContent = new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+  setInterval(tickClock, 1000); tickClock();
+
+  async function fetchStatus() {
+    try {
+      const response = await fetch('/api/status'); const data = await response.json(); const now = Date.now();
+      sessionEndTimes.machine1 = data.machine1.remainingMs > 0 ? now + data.machine1.remainingMs : 0;
+      sessionEndTimes.machine2 = data.machine2.remainingMs > 0 ? now + data.machine2.remainingMs : 0;
+      statusLoaded = true; renderUI();
+    } catch (err) { }
+  }
+  
+  window.onload = () => { 
+    updateStubs();
+    fetchStatus(); 
+    fetchSchedule(getSelectedMachine()); 
+  };
+  setInterval(fetchStatus, 10000); setInterval(renderUI, 1000);
+  setInterval(() => { fetchSchedule(getSelectedMachine()); }, 30000);
+
+  function setPill(machineId, msLeft) {
+    const pill = document.querySelector(`[data-pill="${machineId}"]`);
+    const prevState = pill.dataset.state || '';
+    if (!statusLoaded) { 
+        pill.innerHTML = `<span class="live-dot neutral"></span> Checking…`;
+        pill.className = 'status-pill loading'; pill.dataset.state = 'loading'; return; 
+    }
+    let state;
+    if (msLeft > 0) {
+      const m = Math.floor(msLeft / 60000);
+      pill.innerHTML = `<span class="live-dot error"></span> In Use (${m}m left)`;
+      pill.className = 'status-pill busy'; state = 'busy';
+    } else { 
+      pill.innerHTML = `<span class="live-dot online"></span> Available`;
+      pill.className = 'status-pill available'; state = 'available';
+    }
+    pill.dataset.state = state;
+    if (prevState && prevState !== state) {
+      pill.classList.add('pill-flip');
+      pill.addEventListener('animationend', () => pill.classList.remove('pill-flip'), { once: true });
+    }
+  }
+
+  function renderUI() {
+    const now = Date.now();
+    setPill('machine1', Math.max(0, sessionEndTimes.machine1 - now));
+    setPill('machine2', Math.max(0, sessionEndTimes.machine2 - now));
+
+    const selectedMachine = getSelectedMachine();
+    const currentTimer = Math.max(0, sessionEndTimes[selectedMachine] - now);
+
+    if (currentTimer > 0) {
+      // Show Global Header Timer - But do NOT lock the form so they can still book!
+      timerBox.style.display = 'block';
+      const minutes = Math.floor(currentTimer / 60000); const seconds = Math.floor((currentTimer % 60000) / 1000);
+      countdownText.innerText = String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+    } else {
+      timerBox.style.display = 'none';
+    }
+
+    if (currentPreviewData) updateBookingPreviewLive();
+  }
+
+  function resetKiosk() {
+    document.getElementById('name').value = '';
+    document.getElementById('phone').value = '';
+    document.getElementById('clubCode').value = '';
+    document.getElementById('unlockId').value = '';
+    document.querySelectorAll('.input-wrap').forEach(el => el.classList.remove('field-error'));
+    clearTimeout(bookingCheckTimer); bookingCheckSeq++; unlockSpinner.classList.remove('show'); clearBookingPreview(); setUnlockHint('');
+    selStart = null; selEnd = null;
+    activeStub = 1; updateStubs();
+    playerRadios[0].checked = true; // reset to external
+    document.getElementById('clubPinWrap').style.display = 'none';
+    document.getElementById('unlockWrap').style.display = 'none';
+    document.getElementById('gridField').style.display = 'block';
+    document.getElementById('stub3').style.display = 'block';
+    fetchSchedule(getSelectedMachine());
+    updateFooter();
+  }
+
+  function closeReceipt() { 
+    document.getElementById('receiptModal').classList.remove('active'); 
+    document.getElementById('cinemaReceipt').classList.remove('success-flash');
+    resetKiosk();
+  }
+
+  function generateReceiptQR(bookingId) {
+    const qrContainer = document.getElementById('receiptQr');
+    qrContainer.innerHTML = '';
+    new QRCode(qrContainer, { text: bookingId, width: 140, height: 140, colorDark: "#0d0221", colorLight: "#ffffff" });
+  }
+
+  async function unlockFromReceipt() {
+    const unlockId = document.getElementById('rcptId').innerText;
+    const btn = document.getElementById('receiptUnlockBtn');
+    
+    btn.disabled = true; btn.innerText = 'Verifying ID...';
+
+    try {
+        const res = await fetch('/api/unlock-door', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking_id: unlockId }) });
+        const data = await res.json();
+        
+        if (res.ok) {
+            playSuccess();
+            showToast(data.message, 'success');
+            btn.innerText = 'DOOR UNLOCKED!';
+            fetchStatus(); 
+        } else {
+            playError();
+            showToast(data.error, 'error');
+            btn.innerText = '🔓 UNLOCK DOOR NOW';
+            btn.disabled = false;
+        }
+    } catch(e) {
+        playError(); showToast('Connection failed!', 'error');
+        btn.innerText = '🔓 UNLOCK DOOR NOW'; btn.disabled = false;
+    }
+  }
+
+  async function activateDevice() {
+    if (document.getElementById('sfBtn').disabled) return;
+    
+    const pType = getPlayerType();
+    const machineId = getSelectedMachine();
+    
+    if (pType === 'unlock') {
+        const unlockId = document.getElementById('unlockId').value.trim();
+        if (!unlockId) { triggerErrorShake('unlockId'); showToast('Please enter a Booking ID!', 'error'); return; }
+
+        sfBtn.disabled = true; sfBtn.innerText = 'Verifying...';
+
+        try {
+            const res = await fetch('/api/unlock-door', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking_id: unlockId }) });
+            const data = await res.json();
+            if (res.ok) {
+                playSuccess();
+                showToast(data.message, 'success');
+                document.getElementById('unlockId').value = '';
+                fetchStatus(); 
+                resetKiosk(); 
+            } else {
+                triggerErrorShake('unlockId'); showToast(data.error, 'error');
+            }
+        } catch(e) { triggerErrorShake('unlockId'); showToast('Connection failed!', 'error'); }
+        sfBtn.disabled = false; updateFooter();
+        return;
+    }
+
+    const name = document.getElementById('name').value; const phone = document.getElementById('phone').value;
+    const clubCode = clubCodeEl.value.trim().toUpperCase();
+
+    if (!selStart || !selEnd) { playError(); showToast('Please select a time slot on the grid!', 'error'); activeStub = 2; updateStubs(); return; }
+    
+    let hasError = false;
+    if (!name) { triggerErrorShake('name'); hasError = true; }
+    if (!phone || phone.length < 10) { triggerErrorShake('phone'); hasError = true; }
+    if (pType === 'club' && !clubCode) { triggerErrorShake('clubCode'); hasError = true; }
+    
+    if (hasError) { showToast('Please fill in all required details.', 'error'); return; }
+
+    const slots = Math.round((selEnd.getTime() - selStart.getTime()) / 60000);
+    const startLabel = fmtTime(selStart);
+
+    sfBtn.disabled = true; sfBtn.innerText = 'Processing...';
+
+    try {
+      const response = await fetch('/api/submit-customer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, phone, slots, machine_id: machineId, scheduledStart: selStart.getTime(), playerType: pType, clubCode }) });
+      const result = await response.json();
+
+      if (response.ok) {
+        playSuccess(); 
+        
+        document.getElementById('rcptName').innerText = name.toUpperCase();
+        document.getElementById('rcptTable').innerText = machineId === 'machine1' ? 'TABLE 1' : 'TABLE 2';
+        document.getElementById('rcptDate').innerText = new Date().toLocaleDateString();
+        document.getElementById('rcptTime').innerText = startLabel;
+        document.getElementById('rcptDuration').innerText = slots + (slots == 1 ? ' MIN' : ' MINS');
+        document.getElementById('rcptId').innerText = result.booking_id;
+        generateReceiptQR(result.booking_id);
+        
+        document.getElementById('receiptUnlockBtn').disabled = false;
+        document.getElementById('receiptUnlockBtn').innerText = '🔓 UNLOCK DOOR NOW';
+
+        document.getElementById('receiptModal').classList.add('active');
+        document.getElementById('cinemaReceipt').classList.add('success-flash');
+        
+        showToast('Booking secured!', 'success');
+        fetchSchedule(machineId);
+      } else {
+        triggerErrorShake('name'); 
+        showToast(result.error, 'error'); 
+        fetchSchedule(machineId); 
+      }
+    } catch (error) { triggerErrorShake('name'); showToast('Connection failed!', 'error'); }
+    
+    sfBtn.disabled = false; updateFooter();
+  }
+
+  // ==========================================
+  // SECRET TRIGGER & ADMIN LOGIC
+  // ==========================================
+  let gooseClicks = 0; let clickTimer;
+  const adminLayer = document.getElementById('adminLayer');
+  const publicStage = document.getElementById('publicStage');
+  
+  let globalBookings = []; let globalCodes = []; let revenueChartInstance = null;
+
+  document.getElementById('secretLogoTrigger').addEventListener('click', () => {
+    gooseClicks++; clearTimeout(clickTimer); clickTimer = setTimeout(() => gooseClicks = 0, 1500);
+    if (gooseClicks >= 5) { gooseClicks = 0; openAdminLayer(); }
+  });
+
+  function openAdminLayer() { playSuccess(); publicStage.style.opacity = '0'; setTimeout(() => { adminLayer.style.display = 'block'; publicStage.style.display = 'none'; }, 300); }
+  function closeAdminLayer() { adminLayer.style.display = 'none'; publicStage.style.display = 'block'; setTimeout(() => { publicStage.style.opacity = '1'; }, 50); }
+
+  let adminAuth = ''; let adminRefreshInterval;
+
+  async function adminLogin() {
+    const pin = document.getElementById('adminPinInput').value;
+    try {
+      const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
+      if (res.ok) {
+        adminAuth = pin; 
+        document.getElementById('adminLoginScreen').style.display = 'none'; 
+        document.getElementById('adminDashboard').style.display = 'flex';
+        fetchAdminData(); 
+        adminRefreshInterval = setInterval(fetchAdminData, 10000);
+        showToast('Secure connection established.', 'success');
+      } else { 
+        playError();
+        document.getElementById('adminLoginErr').style.display = 'block'; 
+      }
+    } catch (e) { showToast('Server offline or unreachable.', 'error'); }
+  }
+
+  function adminLogout() { 
+    adminAuth = ''; document.getElementById('adminPinInput').value = ''; 
+    document.getElementById('adminDashboard').style.display = 'none'; 
+    document.getElementById('adminLoginScreen').style.display = 'flex'; 
+    clearInterval(adminRefreshInterval); 
+  }
+
+  const authHeaders = () => ({ 'Content-Type': 'application/json', 'x-admin-pin': adminAuth });
+
+  function switchAdminTab(tabId, element) {
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+    element.classList.add('active');
+    document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+    document.getElementById('tab-' + tabId).classList.add('active');
+  }
+
+  async function fetchAdminData() {
+    const dRes = await fetch('/api/admin/dashboard-data', { headers: authHeaders() });
+    if(dRes.ok) {
+      const { analytics, hardware } = await dRes.json();
+      document.getElementById('statRev').innerText = '₹' + analytics.totalRevenue;
+      document.getElementById('statMins').innerText = analytics.totalMinutes + 'm';
+      document.getElementById('statClub').innerText = analytics.totalClubGames;
+      updateHardwareStatus('machine1', hardware.machine1); updateHardwareStatus('machine2', hardware.machine2);
+    }
+    const bRes = await fetch('/api/admin/bookings', { headers: authHeaders() });
+    if(bRes.ok) { globalBookings = await bRes.json(); renderBookingsTable(); updateChart(globalBookings); }
+    const cRes = await fetch('/api/admin/codes', { headers: authHeaders() });
+    if(cRes.ok) { globalCodes = await cRes.json(); renderCodesTable(); }
+  }
+
+  function renderBookingsTable() {
+      const searchTerm = document.getElementById('searchBookings').value.toLowerCase();
+      const filtered = globalBookings.filter(b => b.name.toLowerCase().includes(searchTerm) || b.booking_id.toLowerCase().includes(searchTerm) || b.machine_id.toLowerCase().includes(searchTerm));
+      const tbody = document.getElementById('adminBookingsTable');
+      if (filtered.length === 0) { tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg><p>No bookings found.</p></div></td></tr>`; return; }
+      tbody.innerHTML = filtered.map(b => {
+          const dateStr = new Date(b.created_at).toLocaleString('en-US', {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
+          return `<tr><td data-label="ID"><strong style="color:#fff;">${b.booking_id}</strong></td><td data-label="Player">${b.name.toUpperCase()}</td><td data-label="Table"><span class="badge ${b.machine_id === 'machine1' ? 'badge-t1' : 'badge-t2'}">${b.machine_id === 'machine1' ? 'T-1' : 'T-2'}</span></td><td data-label="Date/Time">${dateStr}</td><td data-label="Duration">${b.slots} MIN</td></tr>`;
+      }).join('');
+  }
+
+  function renderCodesTable() {
+      const tbody = document.getElementById('adminCodesTable');
+      if (globalCodes.length === 0) { tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><p>No VIP codes generated yet.</p></div></td></tr>`; return; }
+      tbody.innerHTML = globalCodes.map(c => {
+          const isExhausted = c.current_uses >= c.max_uses;
+          return `<tr><td data-label="Code"><strong style="color:var(--gold)">${c.code}</strong></td><td data-label="Usage">${c.current_uses} / ${c.max_uses}</td><td data-label="Status">${isExhausted ? '<span class="badge badge-exhaust">EXHAUSTED</span>' : '<span class="badge badge-active">ACTIVE</span>'}</td><td data-label="Action"><button class="btn-icon" onclick="copyToClipboard('${c.code}')" title="Copy Code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button></td></tr>`;
+      }).join('');
+  }
+
+  function filterBookings() { renderBookingsTable(); }
+  function copyToClipboard(text) { navigator.clipboard.writeText(text).then(() => { showToast(`Copied ${text} to clipboard!`, 'success'); }); }
+
+  function updateHardwareStatus(machineId, statusString) {
+      const el = document.getElementById(machineId === 'machine1' ? 'hwT1' : 'hwT2');
+      const dot = document.querySelector(machineId === 'machine1' ? '#indicatorT1 .status-dot' : '#indicatorT2 .status-dot');
+      el.innerText = statusString;
+      if(statusString.includes('ERROR') || statusString.includes('OFFLINE')) { el.style.color = 'var(--error)'; dot.className = 'status-dot error'; } 
+      else { el.style.color = 'var(--success)'; dot.className = 'status-dot online'; }
+  }
+
+  function updateChart(bookings) {
+      const ctx = document.getElementById('revenueChart'); if(!ctx) return;
+      const revMap = {};
+      bookings.forEach(b => { if (b.player_type === 'external') { const dateKey = new Date(b.created_at).toLocaleDateString('en-US', {month:'short', day:'numeric'}); revMap[dateKey] = (revMap[dateKey] || 0) + (b.slots * 10); } });
+      const labels = Object.keys(revMap).reverse(); const data = Object.values(revMap).reverse();
+      if (revenueChartInstance) { revenueChartInstance.destroy(); }
+      revenueChartInstance = new Chart(ctx, { type: 'line', data: { labels: labels, datasets: [{ label: 'Revenue (₹)', data: data, borderColor: '#ffb703', backgroundColor: 'rgba(255, 183, 3, 0.1)', borderWidth: 3, tension: 0.4, fill: true, pointBackgroundColor: '#ffb703', pointBorderColor: '#1c0f3d', pointBorderWidth: 2, pointRadius: 4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#7a6f94', callback: function(value) { return '₹' + value; } } }, x: { grid: { display: false }, ticks: { color: '#7a6f94' } } } } });
+  }
+
+  let activeConfirmAction = null;
+  function confirmHardwareAction(machineId, actionType) {
+      const tableLabel = machineId === 'machine1' ? 'TABLE 1' : 'TABLE 2';
+      let title = '', desc = '', btnText = '';
+      if (actionType === 'override') {
+          title = `Force Open ${tableLabel}?`; desc = `WARNING: This will instantly cycle the automated door for ${tableLabel}. This action cannot be undone and will physically unlock the hardware.`; btnText = `Unlock ${tableLabel}`;
+          activeConfirmAction = async () => { const res = await fetch('/api/admin/override', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ machine_id: machineId }) }); if (res.ok) showToast(`${tableLabel} door forced open.`, 'success'); };
+      } else if (actionType === 'test') {
+          title = `Run 1-Min Test on ${tableLabel}?`; desc = `The door will physically OPEN now and automatically CLOSE 60 seconds later. Ensure the mechanism area is clear.`; btnText = `Start Test`;
+          activeConfirmAction = async () => { const res = await fetch('/api/admin/quick-test', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ machine_id: machineId }) }); if (res.ok) showToast(`Test started! ${tableLabel} door is opening.`, 'success'); };
+      }
+      document.getElementById('confirmTitle').innerText = title; document.getElementById('confirmDesc').innerText = desc; document.getElementById('confirmActionBtn').innerText = btnText; document.getElementById('adminModalOverlay').classList.add('active');
+  }
+  function closeAdminConfirm() { document.getElementById('adminModalOverlay').classList.remove('active'); activeConfirmAction = null; }
+  document.getElementById('confirmActionBtn').addEventListener('click', () => { if(activeConfirmAction) { activeConfirmAction(); } closeAdminConfirm(); });
+
+  async function createCode() {
+    const code = document.getElementById('adminNewCode').value.trim().toUpperCase(); const max_uses = document.getElementById('adminNewUses').value;
+    if(!code) return showToast("Please enter a valid code name.", "error");
+    const res = await fetch('/api/admin/codes', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ code, max_uses }) });
+    if(res.ok) { document.getElementById('adminNewCode').value = ''; showToast(`VIP Code ${code} created successfully!`, 'success'); fetchAdminData(); } 
+    else { const err = await res.json(); showToast(err.error, "error"); }
+  }
+</script>
+</body>
+</html>
