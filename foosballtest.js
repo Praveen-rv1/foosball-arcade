@@ -59,7 +59,7 @@ async function restoreTimers() {
 
         pendingBookings.forEach(b => {
             const delayToEnd = b.scheduled_end - now;
-            const machineTopic = `goosball/${b.machine_id}/servo`;
+            const machineTopic = `foosball/${b.machine_id}/servo`;
 
             if (now >= b.scheduled_start) {
                 activeSessions[b.machine_id] = b.scheduled_end;
@@ -82,14 +82,14 @@ async function restoreTimers() {
 const mqttClient = mqtt.connect('mqtt://broker.hivemq.com');
 mqttClient.on('connect', () => {
     console.log('[MQTT] Backend server connected!');
-    mqttClient.subscribe('goosball/machine1/status');
-    mqttClient.subscribe('goosball/machine2/status');
+    mqttClient.subscribe('foosball/machine1/status');
+    mqttClient.subscribe('foosball/machine2/status');
 });
 
 mqttClient.on('message', (topic, message) => {
     const msg = message.toString();
-    if (topic === 'goosball/machine1/status') hardwareStatus.machine1 = msg;
-    if (topic === 'goosball/machine2/status') hardwareStatus.machine2 = msg;
+    if (topic === 'foosball/machine1/status') hardwareStatus.machine1 = msg;
+    if (topic === 'foosball/machine2/status') hardwareStatus.machine2 = msg;
 });
 
 // ==========================================
@@ -163,7 +163,7 @@ app.post('/api/submit-customer', async (req, res) => {
         await newBooking.save();
 
         const delayToStart = Math.max(0, requestedStart - Date.now());
-        const machineTopic = `goosball/${machine_id}/servo`;
+        const machineTopic = `foosball/${machine_id}/servo`;
 
         setTimeout(() => {
             mqttClient.publish(machineTopic, 'SESSION_END');
@@ -175,7 +175,7 @@ app.post('/api/submit-customer', async (req, res) => {
 });
 
 // ==========================================
-// LIGHTWEIGHT RATE LIMITER (protects the public lookup below from ID-enumeration/scraping)
+// LIGHTWEIGHT RATE LIMITER 
 // ==========================================
 const lookupAttempts = new Map(); // ip -> [timestamps]
 function lookupRateLimit(req, res, next) {
@@ -190,9 +190,6 @@ function lookupRateLimit(req, res, next) {
     next();
 }
 
-// Public, read-only booking lookup used to preview a booking before unlocking.
-// Deliberately returns nothing beyond { status: 'expired' } for stale bookings -
-// customer name / table / time are only ever revealed for a currently valid (active or upcoming) slot.
 app.get('/api/booking/:id', lookupRateLimit, async (req, res) => {
     try {
         const bookingId = String(req.params.id || '').toUpperCase();
@@ -236,7 +233,7 @@ app.post('/api/unlock-door', async (req, res) => {
             return res.status(403).json({ error: 'This booking has already expired.' });
         }
 
-        const machineTopic = `goosball/${booking.machine_id}/servo`;
+        const machineTopic = `foosball/${booking.machine_id}/servo`;
         mqttClient.publish(machineTopic, 'PAYMENT_SUCCESS');
         activeSessions[booking.machine_id] = booking.scheduled_end; 
 
@@ -271,13 +268,13 @@ app.post('/api/admin/codes', verifyAdmin, async (req, res) => {
 });
 
 app.post('/api/admin/override', verifyAdmin, (req, res) => {
-    mqttClient.publish(`goosball/${req.body.machine_id}/servo`, 'PAYMENT_SUCCESS');
+    mqttClient.publish(`foosball/${req.body.machine_id}/servo`, 'PAYMENT_SUCCESS');
     res.json({ success: true });
 });
 
 app.post('/api/admin/quick-test', verifyAdmin, (req, res) => {
     const { machine_id } = req.body;
-    const machineTopic = `goosball/${machine_id}/servo`;
+    const machineTopic = `foosball/${machine_id}/servo`;
     mqttClient.publish(machineTopic, 'PAYMENT_SUCCESS'); 
     setTimeout(() => { mqttClient.publish(machineTopic, 'SESSION_END'); }, 60000); 
     res.json({ success: true });
